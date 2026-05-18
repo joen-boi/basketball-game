@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Basketball Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Arial', sans-serif;
+        }
+
+        #gameContainer {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+
+        .score {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 48px;
+            font-weight: bold;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.9);
+            text-align: center;
+            z-index: 100;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            font-size: 14px;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            line-height: 1.6;
+        }
+
+        .timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #FFD700;
+            font-size: 36px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+
+        .scoreboard {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 40px;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            z-index: 100;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        .game-over.show {
+            display: flex;
+        }
+
+        .game-over-content {
+            text-align: center;
+            color: white;
+        }
+
+        .game-over-content h1 {
+            font-size: 64px;
+            margin-bottom: 20px;
+            color: #FFD700;
+        }
+
+        .game-over-content p {
+            font-size: 32px;
+            margin-bottom: 30px;
+        }
+
+        .game-over-content button {
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #FFD700;
+            color: black;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .game-over-content button:hover {
+            background: #FFC700;
+            transform: scale(1.05);
+        }
+
+        .stats {
+            position: absolute;
+            right: 20px;
+            top: 100px;
+            background: rgba(0,0,0,0.8);
+            color: #FFD700;
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.8;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="canvas"></canvas>
+        
+        <div class="scoreboard">
+            <span>PLAYER: <span id="playerScore">0</span></span>
+            <span style="margin: 0 40px;">|</span>
+            <span>AI: <span id="aiScore">0</span></span>
+        </div>
+
+        <div class="timer">
+            <span id="timeDisplay">60</span>s
+        </div>
+
+        <div class="stats">
+            <div>FPS: <span id="fps">60</span></div>
+            <div>Ball Vel: <span id="ballVel">0</span></div>
+            <div>Distance: <span id="distance">0</span></div>
+        </div>
+
+        <div class="controls">
+            <div><strong>⌨️ CONTROLS</strong></div>
+            <div>W/↑ - Move Forward</div>
+            <div>A/← - Move Left</div>
+            <div>S/↓ - Move Backward</div>
+            <div>D/→ - Move Right</div>
+            <div>SPACE - Jump</div>
+            <div>MOUSE - Look Around</div>
+            <div>CLICK - Shoot</div>
+            <div>R - Reset Game</div>
+        </div>
+
+        <div class="game-over" id="gameOverScreen">
+            <div class="game-over-content">
+                <h1 id="gameOverTitle">GAME OVER</h1>
+                <p id="gameOverText">You Score: 0 | AI Score: 0</p>
+                <button onclick="location.reload()">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ==================== 3D Basketball Game ====================
+        // Complete 3D Basketball Game using Three.js
+        // Professional graphics with realistic physics
+
+        class BasketballGame {
+            constructor() {
+                // Scene setup
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x1a472a);
+                this.scene.fog = new THREE.Fog(0x1a472a, 1000, 2000);
+                
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
+                this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+
+                // Game state
+                this.gameRunning = true;
+                this.gameTime = 60;
+                this.playerScore = 0;
+                this.aiScore = 0;
+                this.lastScoreTime = 0;
+
+                // Player setup
+                this.player = {
+                    position: new THREE.Vector3(-50, 10, 0),
+                    velocity: new THREE.Vector3(0, 0, 0),
+                    speed: 0.5,
+                    jumpPower: 1.2,
+                    isJumping: false,
+                    mesh: null
+                };
+
+                // AI setup
+                this.ai = {
+                    position: new THREE.Vector3(50, 10, 0),
+                    velocity: new THREE.Vector3(0, 0, 0),
+                    speed: 0.3,
+                    jumpPower: 1.0,
+                    isJumping: false,
+                    mesh: null,
+                    targetPosition: new THREE.Vector3(50, 10, 0)
+                };
+
+                // Ball setup
+                this.ball = {
+                    mesh: null,
+                    position: new THREE.Vector3(0, 50, 0),
+                    velocity: new THREE.Vector3(0, 0, 0),
+                    radius: 1.5,
+                    mass: 0.6,
+                    friction: 0.98,
+                    bounceDamping: 0.7
+                };
+
+                // Controls
+                this.keys = {};
+                this.mouseDown = false;
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                this.shootDirection = new THREE.Vector3();
+
+                // Camera
+                this.cameraOffset = new THREE.Vector3(0, 15, -40);
+                this.camera.position.copy(this.cameraOffset);
+                this.camera.lookAt(0, 10, 0);
+
+                // Stats
+                this.frameCount = 0;
+                this.lastFpsTime = Date.now();
+                this.fps = 60;
+
+                this.init();
+            }
+
+            init() {
+                this.setupLighting();
+                this.createCourt();
+                this.createHoops();
+                this.createPlayers();
+                this.createBall();
+                this.setupEventListeners();
+                this.gameStartTime = Date.now();
+                this.animate();
+            }
+
+            setupLighting() {
+                // Ambient light
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                // Directional light (sun)
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(100, 150, 100);
+                directionalLight.castShadow = true;
+                directionalLight.shadow.mapSize.width = 2048;
+                directionalLight.shadow.mapSize.height = 2048;
+                directionalLight.shadow.camera.left = -200;
+                directionalLight.shadow.camera.right = 200;
+                directionalLight.shadow.camera.top = 200;
+                directionalLight.shadow.camera.bottom = -200;
+                directionalLight.shadow.camera.near = 0.5;
+                directionalLight.shadow.camera.far = 500;
+                this.scene.add(directionalLight);
+
+                // Hoop lights
+                const hoopLight1 = new THREE.PointLight(0xffaa00, 1, 200);
+                hoopLight1.position.set(-80, 40, 0);
+                this.scene.add(hoopLight1);
+
+                const hoopLight2 = new THREE.PointLight(0xffaa00, 1, 200);
+                hoopLight2.position.set(80, 40, 0);
+                this.scene.add(hoopLight2);
+            }
+
+            createCourt() {
+                // Court floor
+                const courtGeometry = new THREE.PlaneGeometry(200, 300);
+                const courtMaterial = new THREE.MeshLambertMaterial({
+                    color: 0xd2691e,
+                    side: THREE.DoubleSide
+                });
+                const court = new THREE.Mesh(courtGeometry, courtMaterial);
+                court.rotation.x = -Math.PI / 2;
+                court.receiveShadow = true;
+                this.scene.add(court);
+
+                // Court lines
+                this.drawCourtLines();
+
+                // Walls
+                const wallMaterial = new THREE.MeshLambertMaterial({ color: 0x1a472a });
+                
+                // Back walls
+                const backWallGeometry = new THREE.BoxGeometry(200, 300, 10);
+                const backWall1 = new THREE.Mesh(backWallGeometry, wallMaterial);
+                backWall1.position.set(0, 50, -150);
+                this.scene.add(backWall1);
+
+                const backWall2 = new THREE.Mesh(backWallGeometry, wallMaterial);
+                backWall2.position.set(0, 50, 150);
+                this.scene.add(backWall2);
+
+                // Side walls
+                const sideWallGeometry = new THREE.BoxGeometry(10, 300, 300);
+                const sideWall1 = new THREE.Mesh(sideWallGeometry, wallMaterial);
+                sideWall1.position.set(-100, 50, 0);
+                this.scene.add(sideWall1);
+
+                const sideWall2 = new THREE.Mesh(sideWallGeometry, wallMaterial);
+                sideWall2.position.set(100, 50, 0);
+                this.scene.add(sideWall2);
+
+                // Ceiling
+                const ceilingGeometry = new THREE.PlaneGeometry(200, 300);
+                const ceilingMaterial = new THREE.MeshLambertMaterial({
+                    color: 0x2a2a2a,
+                    side: THREE.BackSide
+                });
+                const ceiling = new THREE.Mesh(ceilingGeometry, ceilingMaterial);
+                ceiling.rotation.x = Math.PI / 2;
+                ceiling.position.y = 200;
+                this.scene.add(ceiling);
+            }
+
+            drawCourtLines() {
+                const material = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+
+                // Center line
+                const centerPoints = [
+                    new THREE.Vector3(0, 0.1, -150),
+                    new THREE.Vector3(0, 0.1, 150)
+                ];
+                const centerGeometry = new THREE.BufferGeometry().setFromPoints(centerPoints);
+                const centerLine = new THREE.Line(centerGeometry, material);
+                this.scene.add(centerLine);
+
+                // Center circle
+                const circleGeometry = new THREE.BufferGeometry();
+                const circlePoints = [];
+                for (let i = 0; i <= 64; i++) {
+                    const angle = (i / 64) * Math.PI * 2;
+                    circlePoints.push(
+                        new THREE.Vector3(
+                            Math.cos(angle) * 30,
+                            0.1,
+                            Math.sin(angle) * 30
+                        )
+                    );
+                }
+                circleGeometry.setFromPoints(circlePoints);
+                const circleLine = new THREE.Line(circleGeometry, material);
+                this.scene.add(circleLine);
+
+                // Three-point lines
+                const threePointGeometry = new THREE.BufferGeometry();
+                const threePointPoints = [];
+                const startAngle = Math.PI * 0.35;
+                const endAngle = Math.PI * 0.65;
+                for (let i = 0; i <= 32; i++) {
+                    const angle = startAngle + ((i / 32) * (endAngle - startAngle));
+                    threePointPoints.push(
+                        new THREE.Vector3(
+                            Math.cos(angle) * 75 - 80,
+                            0.1,
+                            Math.sin(angle) * 75
+                        )
+                    );
+                }
+                threePointGeometry.setFromPoints(threePointPoints);
+                const threePointLine1 = new THREE.Line(threePointGeometry, material);
+                this.scene.add(threePointLine1);
+
+                const threePointGeometry2 = new THREE.BufferGeometry();
+                const threePointPoints2 = [];
+                for (let i = 0; i <= 32; i++) {
+                    const angle = startAngle + ((i / 32) * (endAngle - startAngle));
+                    threePointPoints2.push(
+                        new THREE.Vector3(
+                            Math.cos(angle) * 75 + 80,
+                            0.1,
+                            Math.sin(angle) * 75
+                        )
+                    );
+                }
+                threePointGeometry2.setFromPoints(threePointPoints2);
+                const threePointLine2 = new THREE.Line(threePointGeometry2, material);
+                this.scene.add(threePointLine2);
+            }
+
+            createHoops() {
+                // Player hoop (right side)
+                this.createHoop(80, 0, 'player');
+                // AI hoop (left side)
+                this.createHoop(-80, 0, 'ai');
+            }
+
+            createHoop(x, z, side) {
+                // Hoop data for reference
+                if (side === 'player') {
+                    this.playerHoop = { x: x, y: 50, z: z, radius: 2.3 };
+                } else {
+                    this.aiHoop = { x: x, y: 50, z: z, radius: 2.3 };
+                }
+
+                // Backboard
+                const backboardGeometry = new THREE.BoxGeometry(0.5, 8, 5);
+                const backboardMaterial = new THREE.MeshPhongMaterial({
+                    color: 0xffffff,
+                    side: THREE.DoubleSide,
+                    shininess: 80
+                });
+                const backboard = new THREE.Mesh(backboardGeometry, backboardMaterial);
+                backboard.position.set(x, 50, z - 3);
+                backboard.castShadow = true;
+                backboard.receiveShadow = true;
+                this.scene.add(backboard);
+
+                // Support pole
+                const poleGeometry = new THREE.CylinderGeometry(1, 1, 45, 32);
+                const poleMaterial = new THREE.MeshPhongMaterial({ color: 0x333333 });
+                const pole = new THREE.Mesh(poleGeometry, poleMaterial);
+                pole.position.set(x, 22.5, z);
+                pole.castShadow = true;
+                this.scene.add(pole);
+
+                // Rim (hoop)
+                const rimGeometry = new THREE.TorusGeometry(2.3, 0.2, 16, 100);
+                const rimMaterial = new THREE.MeshPhongMaterial({
+                    color: 0xff4444,
+                    shininess: 100
+                });
+                const rim = new THREE.Mesh(rimGeometry, rimMaterial);
+                rim.rotation.x = Math.PI / 2.5;
+                rim.position.set(x, 50, z - 1);
+                rim.castShadow = true;
+                rim.receiveShadow = true;
+                this.scene.add(rim);
+
+                // Net
+                this.createNet(x, z);
+            }
+
+            createNet(x, z) {
+                const netGeometry = new THREE.ConeGeometry(2.3, 4, 32, 8, true);
+                const netMaterial = new THREE.MeshPhongMaterial({
+                    color: 0xcccccc,
+                    side: THREE.DoubleSide,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                const net = new THREE.Mesh(netGeometry, netMaterial);
+                net.position.set(x, 48, z - 1);
+                this.scene.add(net);
+            }
+
+            createPlayers() {
+                // Player (red)
+                this.player.mesh = this.createPlayerMesh(0xff0000);
+                this.player.mesh.position.copy(this.player.position);
+                this.scene.add(this.player.mesh);
+
+                // AI (cyan)
+                this.ai.mesh = this.createPlayerMesh(0x00ffff);
+                this.ai.mesh.position.copy(this.ai.position);
+                this.scene.add(this.ai.mesh);
+            }
+
+            createPlayerMesh(color) {
+                const group = new THREE.Group();
+
+                // Body
+                const bodyGeometry = new THREE.CapsuleGeometry(0.8, 3, 4, 8);
+                const bodyMaterial = new THREE.MeshPhongMaterial({ color: color });
+                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                body.position.y = 1.5;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                group.add(body);
+
+                // Head
+                const headGeometry = new THREE.SphereGeometry(0.6, 32, 32);
+                const headMaterial = new THREE.MeshPhongMaterial({ color: 0xffdbac });
+                const head = new THREE.Mesh(headGeometry, headMaterial);
+                head.position.y = 3.5;
+                head.castShadow = true;
+                head.receiveShadow = true;
+                group.add(head);
+
+                // Arms
+                const armGeometry = new THREE.CapsuleGeometry(0.3, 2.5, 4, 8);
+                const armMaterial = new THREE.MeshPhongMaterial({ color: 0xffdbac });
+
+                const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+                leftArm.position.set(-1.2, 2.5, 0);
+                leftArm.rotation.z = Math.PI / 3;
+                leftArm.castShadow = true;
+                group.add(leftArm);
+
+                const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+                rightArm.position.set(1.2, 2.5, 0);
+                rightArm.rotation.z = -Math.PI / 3;
+                rightArm.castShadow = true;
+                group.add(rightArm);
+
+                // Legs
+                const legGeometry = new THREE.CapsuleGeometry(0.3, 2, 4, 8);
+                const legMaterial = new THREE.MeshPhongMaterial({ color: 0x000000 });
+
+                const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+                leftLeg.position.set(-0.5, 0, 0);
+                leftLeg.castShadow = true;
+                group.add(leftLeg);
+
+                const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+                rightLeg.position.set(0.5, 0, 0);
+                rightLeg.castShadow = true;
+                group.add(rightLeg);
+
+                return group;
+            }
+
+            createBall() {
+                const ballGeometry = new THREE.SphereGeometry(this.ball.radius, 32, 32);
+                const ballMaterial = new THREE.MeshPhongMaterial({
+                    color: 0xff8800,
+                    shininess: 120,
+                    map: this.createBallTexture()
+                });
+                this.ball.mesh = new THREE.Mesh(ballGeometry, ballMaterial);
+                this.ball.mesh.position.copy(this.ball.position);
+                this.ball.mesh.castShadow = true;
+                this.ball.mesh.receiveShadow = true;
+                this.scene.add(this.ball.mesh);
+            }
+
+            createBallTexture() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 256;
+                canvas.height = 256;
+                const ctx = canvas.getContext('2d');
+
+                // Orange background
+                ctx.fillStyle = '#ff8800';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Black lines
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 3;
+
+                // Vertical lines
+                for (let i = 0; i <= 8; i++) {
+                    const x = (canvas.width / 8) * i;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
+                    ctx.stroke();
+                }
+
+                // Horizontal lines
+                for (let i = 0; i <= 4; i++) {
+                    const y = (canvas.height / 4) * i;
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvas.width, y);
+                    ctx.stroke();
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                return texture;
+            }
+
+            setupEventListeners() {
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    if (e.key.toLowerCase() === 'r') this.resetGame();
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+
+                window.addEventListener('mousedown', () => {
+                    this.mouseDown = true;
+                    this.shoot();
+                });
+
+                window.addEventListener('mouseup', () => {
+                    this.mouseDown = false;
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                    this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                });
+
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+            }
+
+            updatePlayer() {
+                const moveDirection = new THREE.Vector3();
+
+                if (this.keys['w'] || this.keys['arrowup']) moveDirection.z += 1;
+                if (this.keys['s'] || this.keys['arrowdown']) moveDirection.z -= 1;
+                if (this.keys['a'] || this.keys['arrowleft']) moveDirection.x -= 1;
+                if (this.keys['d'] || this.keys['arrowright']) moveDirection.x += 1;
+
+                if (moveDirection.length() > 0) {
+                    moveDirection.normalize();
+                    this.player.velocity.x += moveDirection.x * this.player.speed;
+                    this.player.velocity.z += moveDirection.z * this.player.speed;
+                }
+
+                // Jumping
+                if ((this.keys[' '] || this.keys['spacebar']) && !this.player.isJumping) {
+                    this.player.velocity.y = this.player.jumpPower;
+                    this.player.isJumping = true;
+                }
+
+                // Apply friction
+                this.player.velocity.x *= 0.85;
+                this.player.velocity.z *= 0.85;
+
+                // Apply gravity
+                this.player.velocity.y -= 0.15;
+
+                // Clamp velocity
+                const maxSpeed = 3;
+                if (this.player.velocity.length() > maxSpeed) {
+                    this.player.velocity.normalize().multiplyScalar(maxSpeed);
+                }
+
+                // Update position
+                this.player.position.add(this.player.velocity);
+
+                // Ground collision
+                if (this.player.position.y < 5) {
+                    this.player.position.y = 5;
+                    this.player.velocity.y = 0;
+                    this.player.isJumping = false;
+                }
+
+                // Boundary collision
+                this.player.position.x = Math.max(-95, Math.min(95, this.player.position.x));
+                this.player.position.z = Math.max(-145, Math.min(145, this.player.position.z));
+
+                this.player.mesh.position.copy(this.player.position);
+            }
+
+            updateAI() {
+                // AI logic - chase ball
+                const ballDirection = this.ball.position.clone().sub(this.ai.position);
+                ballDirection.y = 0;
+                ballDirection.normalize();
+
+                const distToBall = this.ball.position.clone().sub(this.ai.position).length();
+
+                if (distToBall > 5) {
+                    this.ai.velocity.x += ballDirection.x * this.ai.speed;
+                    this.ai.velocity.z += ballDirection.z * this.ai.speed;
+                }
+
+                // Random shooting
+                if (distToBall < 10 && Math.random() > 0.98) {
+                    const shootDir = this.playerHoop ? 
+                        this.playerHoop : 
+                        new THREE.Vector3(80, 50, 0);
+                    const direction = shootDir.clone().sub(this.ai.position).normalize();
+                    this.ball.velocity.copy(direction.multiplyScalar(15));
+                    this.ball.velocity.y += 5;
+                }
+
+                // Apply friction
+                this.ai.velocity.x *= 0.85;
+                this.ai.velocity.z *= 0.85;
+
+                // Apply gravity
+                this.ai.velocity.y -= 0.15;
+
+                // Clamp velocity
+                const maxSpeed = 2.5;
+                if (this.ai.velocity.length() > maxSpeed) {
+                    this.ai.velocity.normalize().multiplyScalar(maxSpeed);
+                }
+
+                // Update position
+                this.ai.position.add(this.ai.velocity);
+
+                // Ground collision
+                if (this.ai.position.y < 5) {
+                    this.ai.position.y = 5;
+                    this.ai.velocity.y = 0;
+                    this.ai.isJumping = false;
+                }
+
+                // Boundary collision
+                this.ai.position.x = Math.max(-95, Math.min(95, this.ai.position.x));
+                this.ai.position.z = Math.max(-145, Math.min(145, this.ai.position.z));
+
+                this.ai.mesh.position.copy(this.ai.position);
+            }
+
+            updateBall() {
+                // Gravity
+                this.ball.velocity.y -= 0.2;
+
+                // Update position
+                this.ball.position.add(this.ball.velocity);
+
+                // Apply friction
+                this.ball.velocity.multiplyScalar(this.ball.friction);
+
+                // Court boundaries
+                if (this.ball.position.y < this.ball.radius) {
+                    this.ball.position.y = this.ball.radius;
+                    this.ball.velocity.y = -this.ball.velocity.y * this.ball.bounceDamping;
+                }
+
+                if (this.ball.position.x < -95 || this.ball.position.x > 95) {
+                    this.ball.velocity.x = -this.ball.velocity.x * this.ball.bounceDamping;
+                    this.ball.position.x = Math.max(-95, Math.min(95, this.ball.position.x));
+                }
+
+                if (this.ball.position.z < -145 || this.ball.position.z > 145) {
+                    this.ball.velocity.z = -this.ball.velocity.z * this.ball.bounceDamping;
+                    this.ball.position.z = Math.max(-145, Math.min(145, this.ball.position.z));
+                }
+
+                // Player collision
+                const playerDist = this.ball.position.distanceTo(this.player.position);
+                if (playerDist < 3) {
+                    const normal = this.ball.position.clone().sub(this.player.position).normalize();
+                    this.ball.velocity = normal.multiplyScalar(12);
+                }
+
+                // AI collision
+                const aiDist = this.ball.position.distanceTo(this.ai.position);
+                if (aiDist < 3) {
+                    const normal = this.ball.position.clone().sub(this.ai.position).normalize();
+                    this.ball.velocity = normal.multiplyScalar(12);
+                }
+
+                // Hoop collision detection (scoring)
+                this.checkScoring();
+
+                this.ball.mesh.position.copy(this.ball.position);
+                this.ball.mesh.rotation.x += this.ball.velocity.z * 0.01;
+                this.ball.mesh.rotation.z += this.ball.velocity.x * 0.01;
+            }
+
+            checkScoring() {
+                // Player scores (shoots into AI hoop at -80, 0)
+                const distToAIHoop = this.ball.position.distanceTo(
+                    new THREE.Vector3(this.aiHoop.x, this.aiHoop.y, this.aiHoop.z)
+                );
+                if (distToAIHoop < 3 && this.ball.position.y < 55) {
+                    if (Date.now() - this.lastScoreTime > 1000) {
+                        this.playerScore += 2;
+                        this.lastScoreTime = Date.now();
+                        this.resetBall();
+                    }
+                }
+
+                // AI scores (shoots into player hoop at 80, 0)
+                const distToPlayerHoop = this.ball.position.distanceTo(
+                    new THREE.Vector3(this.playerHoop.x, this.playerHoop.y, this.playerHoop.z)
+                );
+                if (distToPlayerHoop < 3 && this.ball.position.y < 55) {
+                    if (Date.now() - this.lastScoreTime > 1000) {
+                        this.aiScore += 2;
+                        this.lastScoreTime = Date.now();
+                        this.resetBall();
+                    }
+                }
+            }
+
+            resetBall() {
+                this.ball.position.set(0, 50, 0);
+                this.ball.velocity.set(0, 0, 0);
+            }
+
+            shoot() {
+                // Determine shoot direction based on camera and ball
+                const ballDir = this.ball.position.clone().sub(this.player.position);
+                const shootDir = this.camera.getWorldDirection(new THREE.Vector3()).normalize();
+                
+                this.ball.velocity = shootDir.multiplyScalar(15);
+                this.ball.velocity.y += 5;
+            }
+
+            updateCamera() {
+                const targetPos = this.player.position.clone().add(this.cameraOffset);
+                this.camera.position.lerp(targetPos, 0.1);
+                this.camera.lookAt(this.player.position.x, this.player.position.y + 5, this.player.position.z);
+            }
+
+            updateUI() {
+                document.getElementById('playerScore').textContent = this.playerScore;
+                document.getElementById('aiScore').textContent = this.aiScore;
+                
+                const ballVel = this.ball.velocity.length().toFixed(1);
+                document.getElementById('ballVel').textContent = ballVel;
+                
+                const ballDist = this.ball.position.distanceTo(this.player.position).toFixed(1);
+                document.getElementById('distance').textContent = ballDist;
+                
+                document.getElementById('fps').textContent = this.fps;
+            }
+
+            updateTimer() {
+                const currentTime = Date.now();
+                const elapsed = Math.floor((currentTime - this.gameStartTime) / 1000);
+                this.gameTime = Math.max(0, 60 - elapsed);
+                document.getElementById('timeDisplay').textContent = this.gameTime;
+
+                if (this.gameTime <= 0) {
+                    this.endGame();
+                }
+            }
+
+            endGame() {
+                this.gameRunning = false;
+                const gameOverScreen = document.getElementById('gameOverScreen');
+                const gameOverTitle = document.getElementById('gameOverTitle');
+                const gameOverText = document.getElementById('gameOverText');
+
+                if (this.playerScore > this.aiScore) {
+                    gameOverTitle.textContent = '🏆 YOU WIN! 🏆';
+                } else if (this.aiScore > this.playerScore) {
+                    gameOverTitle.textContent = 'AI WINS!';
+                } else {
+                    gameOverTitle.textContent = 'TIE GAME!';
+                }
+
+                gameOverText.textContent = `You: ${this.playerScore} | AI: ${this.aiScore}`;
+                gameOverScreen.classList.add('show');
+            }
+
+            resetGame() {
+                this.gameRunning = true;
+                this.playerScore = 0;
+                this.aiScore = 0;
+                this.gameStartTime = Date.now();
+                this.gameTime = 60;
+                document.getElementById('gameOverScreen').classList.remove('show');
+                this.resetBall();
+                this.player.position.set(-50, 10, 0);
+                this.ai.position.set(50, 10, 0);
+            }
+
+            calculateFPS() {
+                this.frameCount++;
+                const now = Date.now();
+                if (now - this.lastFpsTime > 1000) {
+                    this.fps = this.frameCount;
+                    this.frameCount = 0;
+                    this.lastFpsTime = now;
+                }
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                if (this.gameRunning) {
+                    this.updatePlayer();
+                    this.updateAI();
+                    this.updateBall();
+                    this.updateTimer();
+                }
+
+                this.updateCamera();
+                this.updateUI();
+                this.calculateFPS();
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Start the game
+        window.addEventListener('load', () => {
+            new BasketballGame();
+        });
+    </script>
+</body>
+</html>
