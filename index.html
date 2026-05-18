@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basketball Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Basketball Game</h1>
+            <div class="score-board">
+                <div class="team">
+                    <h2>Player</h2>
+                    <p id="playerScore">0</p>
+                </div>
+                <div class="team">
+                    <h2>AI</h2>
+                    <p id="aiScore">0</p>
+                </div>
+            </div>
+            <div class="timer">
+                <p>Time: <span id="timer">60</span>s</p>
+            </div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="controls">
+            <p><strong>Controls:</strong></p>
+            <p>Arrow Keys or WASD - Move</p>
+            <p>SPACE - Shoot</p>
+            <p>R - Reset Game</p>
+        </div>
+        
+        <div id="gameOver" class="game-over hidden">
+            <div class="game-over-content">
+                <h2>Game Over!</h2>
+                <p id="finalScore"></p>
+                <button onclick="location.reload()">Play Again</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
